@@ -58,8 +58,8 @@ mavenPublishing {
     publishToMavenCentral(SonatypeHost.CENTRAL_PORTAL)
 
     // Signing is required by Maven Central. Keep local builds working without keys;
-    // CI/signing machines provide -PsigningKey / -PsigningPassword.
-    if (providers.gradleProperty("signingKey").isPresent) {
+    // CI/signing machines provide the standard signingInMemoryKey* properties.
+    if (providers.gradleProperty("signingInMemoryKey").isPresent) {
         signAllPublications()
     }
 

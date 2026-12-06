@@ -17,8 +17,9 @@ uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 - Per-domain anti-rollback on `iat`.
 - Bundled `PinsFallback.json` support for offline first launches.
 - Observability hook (`PinningEvent`) and DEBUG-only observe-only mode.
-- Consumer ProGuard rules.
+- Consumer ProGuard rules and core-library desugaring for API 23.
 - JVM unit tests for crypto, lifecycle, policy and SPKI hashing.
+- Tag-driven Maven Central release workflow.
 
 [Unreleased]: https://github.com/Free-cat/dynapins-android/compare/v0.3.0...HEAD
 [0.3.0]: https://github.com/Free-cat/dynapins-android/releases/tag/v0.3.0

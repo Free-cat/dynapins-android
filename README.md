@@ -27,7 +27,7 @@ pins: every set must verify against a trust anchor compiled into the app.
 - ⏪ **Anti-rollback** — rejects a pin set whose `iat` is older than the last verified one
 - 🧯 **Fail-closed** — a configured host without a valid pin never reaches the network
 - 🧪 **Observe-only** — DEBUG builds can log mismatches without blocking (never in release)
-- 📦 **No surprises** — one OkHttp dependency, consumer ProGuard rules included
+- 📦 **Small footprint** — OkHttp and Nimbus only, consumer ProGuard rules included
 
 ## Installation
 
@@ -163,13 +163,16 @@ plugin and the Central Portal:
 
 ```bash
 ./gradlew :dynapins:publishToMavenCentral \
-  -PsigningKey="$(base64 -i signing.key)" \
-  -PsigningPassword="$SIGNING_PASSWORD"
+  -PsigningInMemoryKey="$(base64 -i signing.gpg)" \
+  -PsigningInMemoryKeyId="$SIGNING_KEY_ID" \
+  -PsigningInMemoryKeyPassword="$SIGNING_PASSWORD"
 ```
 
 Provide the Central Portal credentials via `~/.gradle/gradle.properties` or the
 `ORG_GRADLE_PROJECT_mavenCentralUsername` / `ORG_GRADLE_PROJECT_mavenCentralPassword`
-environment variables.
+environment variables. Signing properties use the standard Vanniktech names
+(`signingInMemoryKey`, `signingInMemoryKeyId`, `signingInMemoryKeyPassword`).
+Tagging `v0.3.0` runs `.github/workflows/release.yml`, which publishes the release.
 
 ## Related projects
 

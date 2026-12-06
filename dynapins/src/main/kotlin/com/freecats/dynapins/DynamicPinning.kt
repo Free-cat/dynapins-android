@@ -58,6 +58,15 @@ object DynamicPinning {
         }
 
         val policy = PinningPolicy(configuration.domains.toSet())
+        configuration.serviceUrl.toHttpUrlOrNull()?.host?.let { host ->
+            if (policy.match(host) != null) {
+                Log.w(
+                    TAG,
+                    "serviceUrl host '$host' is also a protected domain; use a separate " +
+                        "domain so TLS connection reuse cannot bypass pinning",
+                )
+            }
+        }
         pinningClient = OkHttpClient.Builder()
             .addNetworkInterceptor(
                 PinningInterceptor(
