@@ -1,91 +1,42 @@
 # Contributing to Dynapins Android
 
-Thank you for your interest in contributing to Dynapins Android SDK! 🎉
+Thanks for helping improve Dynapins. This SDK is small on purpose: a pin set is trusted only if
+its ES256 signature verifies against a key compiled into the app, and a configured host must
+never fall back to unpinned TLS.
 
-## 🚧 Project Status
+## Development setup
 
-This SDK is currently in the planning phase. We're looking for contributors to help build it!
+- JDK 17
+- Android SDK with platform 35
+- Gradle wrapper (`./gradlew`) — do not add a system Gradle dependency
 
-## 🤝 How to Contribute
+```bash
+./gradlew :dynapins:assembleDebug :dynapins:testDebugUnitTest
+./gradlew :dynapins:lintDebug
+```
 
-### Join the Discussion
+All three must pass before a pull request is reviewed.
 
-- **GitHub Discussions** - Share ideas and ask questions
-- **GitHub Issues** - Report bugs or request features
-- **Pull Requests** - Submit code contributions
+## Rules
 
-### What We Need
+- **Fail closed.** Never add a code path that skips pinning for a configured host on error.
+- **No new runtime dependencies** unless discussed in an issue first. The only allowed runtime
+  dependency is OkHttp; crypto uses Nimbus.
+- **Verify, don't trust.** Anything read from disk, the network or an asset must be verified
+  before use. Store signed material, not derived pins.
+- **No secrets in logs.** Log hosts and reasons, never tokens, pins or key bytes.
+- Keep the public API small and documented with KDoc.
+- Add a JVM unit test for every behavior change. Tests must not need an emulator or network.
 
-Help is needed in these areas:
+## Commit style
 
-1. **Core Implementation**
-   - OkHttp Interceptor
-   - Certificate validation logic
-   - Ed25519 signature verification
+Conventional Commits (`feat:`, `fix:`, `test:`, `docs:`, `chore:`). Keep changes focused.
 
-2. **Caching Layer**
-   - Local certificate storage
-   - Update mechanisms
-   - Offline support
+## Reporting bugs
 
-3. **Gradle Setup**
-   - Build configuration
-   - Maven Central publishing
-   - Dependencies management
+Open an issue with the SDK version, Android API level, OkHttp version, and a minimal
+reproduction. Security issues go through [SECURITY.md](SECURITY.md), not the issue tracker.
 
-4. **Testing**
-   - Unit tests (JUnit)
-   - Integration tests
-   - Example app
+## License
 
-5. **Documentation**
-   - API documentation (KDoc)
-   - Usage examples
-   - Migration guides
-
-## 📋 Requirements
-
-- Android 6.0+ (API 23+)
-- Kotlin 1.9+
-- OkHttp 4.12+
-
-## 🛠️ Development Setup
-
-1. **Fork the repository**
-2. **Clone your fork:**
-   ```bash
-   git clone https://github.com/YOUR_USERNAME/dynapins-android.git
-   ```
-
-3. **Create a branch:**
-   ```bash
-   git checkout -b feature/amazing-feature
-   ```
-
-## 📤 Submitting Changes
-
-1. **Commit with clear messages:**
-   ```bash
-   git commit -m "feat: add OkHttp interceptor"
-   ```
-
-2. **Push to your fork:**
-   ```bash
-   git push origin feature/amazing-feature
-   ```
-
-3. **Create a Pull Request** on GitHub
-
-## 💬 Questions?
-
-- **Issues:** [GitHub Issues](https://github.com/Free-cat/dynapins-android/issues)
-- **Discussions:** [GitHub Discussions](https://github.com/Free-cat/dynapins-android/discussions)
-
-## 📄 License
-
-By contributing, you agree that your contributions will be licensed under the MIT License.
-
----
-
-Let's build something great together! 🚀
-
+By contributing you agree that your contribution is licensed under the MIT License.

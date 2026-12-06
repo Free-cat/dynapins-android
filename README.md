@@ -1,135 +1,187 @@
 # Dynapins Android
 
-Android SDK for dynamic SSL/TLS certificate pinning with OkHttp integration.
+<p align="center">
+  <strong>Dynamic TLS certificate pinning for Android with signed, rotatable pin sets.</strong>
+</p>
 
-## 🚧 Coming Soon
+<p align="center">
+  <a href="https://kotlinlang.org"><img src="https://img.shields.io/badge/Kotlin-2.0-purple.svg" alt="Kotlin"></a>
+  <a href="https://developer.android.com"><img src="https://img.shields.io/badge/Android-6.0%2B-lightgrey.svg" alt="Android"></a>
+  <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-blue.svg" alt="License"></a>
+  <a href="https://central.sonatype.com/artifact/com.freecats/dynapins"><img src="https://img.shields.io/maven-central/v/com.freecats/dynapins.svg" alt="Maven Central"></a>
+</p>
 
-This project is under development.
+---
 
-## 📋 Planned Features
+Dynapins fetches **signed** pin sets from your backend, verifies them with an ES256 public key
+shipped in the app, and pins the TLS leaf certificate with OkHttp. Pins can be rotated server-side
+without publishing a new app build, while a compromised service or network still cannot inject
+pins: every set must verify against a trust anchor compiled into the app.
 
-- **OkHttp Integration**
-  - Custom Interceptor
-  - Automatic certificate validation
-  - Proxy support
-  
-- **Certificate Validation**
-  - Public key pinning
-  - Certificate fingerprint verification
-  - Ed25519 signature validation
-  
-- **Caching & Performance**
-  - Local certificate cache
-  - Automatic updates from server
-  - Offline support
-  
-- **Easy Integration**
-  - Maven Central distribution
-  - Minimal dependencies
-  - Kotlin-first API
+## Features
 
-## 🎯 Planned API
+- 🔐 **Signed pin sets** — ES256 JWS verified with Nimbus JOSE + JWT
+- 📌 **Leaf-strict SPKI pinning** — `base64(SHA-256(SPKI))` of the leaf certificate only
+- 🔑 **Multi-key rotation** — selects the anchor by JWS `kid`, falls back to trying the set
+- 💾 **JWS at rest** — only the signed token is stored; every read re-verifies it
+- ⏪ **Anti-rollback** — rejects a pin set whose `iat` is older than the last verified one
+- 🧯 **Fail-closed** — a configured host without a valid pin never reaches the network
+- 🧪 **Observe-only** — DEBUG builds can log mismatches without blocking (never in release)
+- 📦 **No surprises** — one OkHttp dependency, consumer ProGuard rules included
+
+## Installation
 
 ```kotlin
-import com.freecats.dynapins.Dynapins
+// build.gradle.kts
+dependencies {
+    implementation("com.freecats:dynapins:0.3.0")
+}
+```
 
-// Initialize
-val dynapins = Dynapins(
-    serverUrl = "https://api.example.com",
-    publicKey = "your-ed25519-public-key"
+Requires Android 6.0 (API 23) or newer, Kotlin 2.0, and OkHttp 4.12 (pulled transitively).
+
+## Quick start
+
+```kotlin
+import com.freecats.dynapins.Configuration
+import com.freecats.dynapins.DynamicPinning
+
+// Once, from Application.onCreate() or your DI container.
+DynamicPinning.initialize(
+    context,
+    Configuration(
+        signingPublicKeys = listOf(BuildConfig.PINNING_PUBLIC_KEY), // base64 SPKI, ES256
+        serviceUrl = "https://pins.example.com/v1/pins",
+        domains = listOf("api.example.com", "*.cdn.example.com"),
+    ),
 )
 
-// Configure OkHttpClient
-val client = OkHttpClient.Builder()
-    .addInterceptor(dynapins.createInterceptor())
-    .build()
+// Use this client for pinned traffic.
+val client = DynamicPinning.session()
 
-// Make requests - pinning is automatic
-val request = Request.Builder()
-    .url("https://secure.example.com")
-    .build()
-
-client.newCall(request).execute().use { response ->
-    // Handle response
-}
+client.newCall(Request.Builder().url("https://api.example.com/feed").build())
+    .execute()
+    .use { response -> /* ... */ }
 ```
 
-### Advanced Usage
-
-```kotlin
-// Manual certificate validation
-dynapins.validateCertificate("secure.example.com") { result ->
-    when (result) {
-        is Result.Success -> println("Certificate valid: ${result.data}")
-        is Result.Failure -> println("Validation failed: ${result.error}")
-    }
-}
-
-// Check cache status
-val cached = dynapins.getCachedCertificate("example.com")
-if (cached != null) {
-    println("Using cached certificate")
-}
-
-// Force refresh
-dynapins.refreshCertificates { result ->
-    println("Certificates updated")
-}
-
-// Configure custom cache
-val dynapins = Dynapins(
-    serverUrl = "https://api.example.com",
-    publicKey = "...",
-    cacheConfig = CacheConfig(
-        maxAge = Duration.ofHours(24),
-        maxSize = 100
-    )
-)
-```
-
-## 🔧 Requirements
-
-- Android 6.0+ (API 23+)
-- Kotlin 1.9+
-- OkHttp 4.12+
-
-## 📦 Installation
-
-### Gradle (Kotlin DSL)
-
-```kotlin
-dependencies {
-    implementation("com.freecats:dynapins:0.0.1")
-}
-```
-
-### Gradle (Groovy)
-
-```groovy
-dependencies {
-    implementation 'com.freecats:dynapins:0.0.1'
-}
-```
-
-## 🔒 Permissions
-
-Add to your `AndroidManifest.xml`:
+Add the permission:
 
 ```xml
 <uses-permission android:name="android.permission.INTERNET" />
 ```
 
-## 🔗 Related Projects
+## How it works
 
-- [Dynapins Server](../dynapins-server) - Backend HTTP API
-- [Dynapins iOS](../dynapins-ios) - iOS SDK
+1. On startup the SDK loads any stored JWS for each configured domain and re-verifies it.
+2. It fetches `GET {serviceUrl}?domain={domain}`, verifies the ES256 signature and claims
+   (`domain`, `pins`, `iat`, `exp`), and stores the **JWS**, not the pins.
+3. Every request through `DynamicPinning.session()` runs a network interceptor that hashes the
+   leaf certificate's SPKI and compares it with the verified pin set.
+4. If the host is configured but no valid pin set exists, the request fails with
+   `PinningException` instead of falling back to normal TLS validation.
 
-## 📞 Contributing
+```
+app ──▶ OkHttp ──▶ TLS handshake (platform validation) ──▶ Dynapins interceptor ──▶ network
+                                                               │
+                                      leaf SPKI hash ∈ verified pins? ── no ──▶ fail closed
+```
 
-Interested in contributing? We'd love your help building this!
+Only the **leaf** certificate is pinned. The chain is still validated by the platform trust
+manager and hostname verifier first; pinning is an additional authorization check, never a
+replacement for certificate validation.
 
-Check out our [contribution guidelines](../dynapins-server/CONTRIBUTING.md).
+## Key rotation
 
-## 📄 License
+Ship the next key before the server starts signing with it:
 
-MIT License - see [LICENSE](../dynapins-server/LICENSE) for details.
+```kotlin
+DynamicPinning.initialize(
+    context,
+    Configuration(
+        signingPublicKeys = listOf(currentKey, nextKey),
+        serviceUrl = "https://pins.example.com/v1/pins",
+        domains = listOf("api.example.com"),
+    ),
+)
+```
+
+Each JWS carries a `kid` = first 8 hex characters of `SHA-256(SPKI DER)`, the same value the
+server publishes at `/.well-known/dsp-signing-keys`. A matching `kid` is authoritative; an
+unknown or absent `kid` falls back to trying every configured key. Retire the old key in a later
+release once the fleet trusts the new one.
+
+## Offline / fallback pins
+
+Bundle a JSON object in `app/src/main/assets/PinsFallback.json` mapping a domain (or wildcard) to
+a signed compact JWS:
+
+```json
+{
+  "api.example.com": "eyJhbGciOiJFUzI1NiIsImtpZCI6...",
+  "*.cdn.example.com": "eyJhbGciOiJFUzI1NiIsImtpZCI6..."
+}
+```
+
+Fallback tokens are verified exactly like network responses. A tampered or expired token is
+ignored, so the fallback cannot weaken the trust model.
+
+## Observability
+
+```kotlin
+DynamicPinning.setObservabilityHandler { event ->
+    when (event) {
+        is PinningEvent.Success -> analytics.pinOk(event.host)
+        is PinningEvent.Failure -> analytics.pinFailed(event.host, event.reason)
+    }
+}
+```
+
+`PinningFailureReason` is one of `PIN_MISMATCH`, `NO_PINSET`, `TLS_FAILURE`. Events contain the
+host and a reason only — never pins, tokens, or key material.
+
+For a staged rollout, DEBUG builds can log instead of blocking:
+
+```kotlin
+DynamicPinning.setObserveOnly(true) // ignored in release builds
+```
+
+## Building and testing
+
+```bash
+./gradlew :dynapins:assembleDebug :dynapins:testDebugUnitTest
+./gradlew :dynapins:lintDebug
+```
+
+The unit tests cover JWS verification (including tampering, expiry, wildcard domains and `kid`
+selection), anti-rollback, and SPKI hashing. They run on the JVM and need no emulator.
+
+## Publishing
+
+`./gradlew :dynapins:publishToMavenLocal` verifies the artifact locally. Publishing to Maven
+Central uses the [Vanniktech Maven Publish](https://vanniktech.github.io/gradle-maven-publish-plugin/)
+plugin and the Central Portal:
+
+```bash
+./gradlew :dynapins:publishToMavenCentral \
+  -PsigningKey="$(base64 -i signing.key)" \
+  -PsigningPassword="$SIGNING_PASSWORD"
+```
+
+Provide the Central Portal credentials via `~/.gradle/gradle.properties` or the
+`ORG_GRADLE_PROJECT_mavenCentralUsername` / `ORG_GRADLE_PROJECT_mavenCentralPassword`
+environment variables.
+
+## Related projects
+
+- [Dynapins Server](https://github.com/Free-cat/dynapins-server) — Go backend that signs pin sets
+- [Dynapins iOS](https://github.com/Free-cat/dynapins-ios) — Swift SDK (zero dependencies)
+
+## Security
+
+Please report vulnerabilities through
+[GitHub private security advisories](https://github.com/Free-cat/dynapins-android/security/advisories/new),
+not a public issue. See [SECURITY.md](SECURITY.md).
+
+## License
+
+MIT — see [LICENSE](LICENSE).

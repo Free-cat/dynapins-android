@@ -1,22 +1,19 @@
-# Admin UI
-
-# Dependencies
-node_modules/
-
-# Build
-dist/
+# Gradle
+.gradle/
 build/
-.next/
+**/build/
+local.properties
+captures/
+.externalNativeBuild/
+.cxx/
 
 # IDE
-.vscode/
 .idea/
+*.iml
 
 # OS
 .DS_Store
 
-# Env
-.env.local
-
-# Maintainer scripts (private monorepo only)
-.maintainer/
+# Secrets
+*.pem
+*.key
