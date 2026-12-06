@@ -25,6 +25,8 @@ pins: every set must verify against a trust anchor compiled into the app.
 - 🔑 **Multi-key rotation** — selects the anchor by JWS `kid`, falls back to trying the set
 - 💾 **JWS at rest** — only the signed token is stored; every read re-verifies it
 - ⏪ **Anti-rollback** — rejects a pin set whose `iat` is older than the last verified one
+- ⏳ **Expiry-aware** — expired pins are withheld, so they can never authorize a connection
+- 🔄 **Coalesced refresh** — at most one refresh is queued/in flight, and pins refresh early
 - 🧯 **Fail-closed** — a configured host without a valid pin never reaches the network
 - 🧪 **Observe-only** — DEBUG builds can log mismatches without blocking (never in release)
 - 📦 **Small footprint** — OkHttp and Nimbus only, consumer ProGuard rules included
@@ -72,13 +74,20 @@ Add the permission:
 
 ## How it works
 
-1. On startup the SDK loads any stored JWS for each configured domain and re-verifies it.
+1. On startup the SDK loads any stored JWS for each configured domain and re-verifies it. If no
+   valid stored set exists, the bundled fallback token is verified and applied to **memory only**
+   (never persisted, and it does not lower the anti-rollback marker).
 2. It fetches `GET {serviceUrl}?domain={domain}`, verifies the ES256 signature and claims
-   (`domain`, `pins`, `iat`, `exp`), and stores the **JWS**, not the pins.
+   (`domain`, `pins`, `iat`, `exp`), and stores the **JWS**, not the pins. A pin response larger
+   than 64 KiB is rejected before parsing.
 3. Every request through `DynamicPinning.session()` runs a network interceptor that hashes the
    leaf certificate's SPKI and compares it with the verified pin set.
-4. If the host is configured but no valid pin set exists, the request fails with
-   `PinningException` instead of falling back to normal TLS validation.
+4. If the host is configured but no valid pin set exists — including when the cached set has
+   **expired** — the request fails with `PinningException` instead of falling back to normal TLS
+   validation.
+5. `session()` starts a background refresh when any configured domain has no pins, expired pins,
+   or pins inside the last third of their lifetime (clamped to 1 minute – 24 hours). Concurrent
+   refresh requests are coalesced into a single run.
 
 ```
 app ──▶ OkHttp ──▶ TLS handshake (platform validation) ──▶ Dynapins interceptor ──▶ network
@@ -110,6 +119,12 @@ server publishes at `/.well-known/dsp-signing-keys`. A matching `kid` is authori
 unknown or absent `kid` falls back to trying every configured key. Retire the old key in a later
 release once the fleet trusts the new one.
 
+When the server rotates the certificate but the app still holds the old pin, a request fails with
+`PinningException` (`PIN_MISMATCH`). That failure triggers a background pin refresh; the failed
+request still surfaces to the caller, and there is **no transparent retry**. Requests made after
+the refresh completes use the new pins and succeed without restarting the app. A missing pin set
+(`NO_PINSET`) triggers the same refresh.
+
 ## Offline / fallback pins
 
 Bundle a JSON object in `app/src/main/assets/PinsFallback.json` mapping a configured host to
@@ -124,6 +139,14 @@ a signed compact JWS:
 
 Fallback tokens are verified exactly like network responses. A tampered or expired token is
 ignored, so the fallback cannot weaken the trust model.
+
+The fallback is applied in memory only: it is never written to storage, so it cannot overwrite a
+newer stored set, and it never advances or lowers the `iat` anti-rollback marker. This means an
+older bundled token can still provide pins on an offline cold start after a newer stored token has
+expired. Only concrete hosts can be pinned; wildcard keys in `PinsFallback.json` are ignored.
+
+Pin responses from the service are capped at **64 KiB**; a larger body is rejected without being
+parsed.
 
 ## Observability
 
@@ -152,8 +175,10 @@ DynamicPinning.setObserveOnly(true) // ignored in release builds
 ./gradlew :dynapins:lintDebug
 ```
 
-The unit tests cover JWS verification (including tampering, expiry, wildcard domains and `kid`
-selection), anti-rollback, and SPKI hashing. They run on the JVM and need no emulator.
+The unit tests cover JWS verification (including tampering, expiry, wildcard claims and `kid`
+selection), anti-rollback, fallback behaviour, expiry-aware caching, the refresh window, SPKI
+hashing, the 64 KiB response cap, and the interceptor security gate over a real TLS handshake
+with MockWebServer. They run on the JVM and need no emulator.
 
 ## Publishing
 

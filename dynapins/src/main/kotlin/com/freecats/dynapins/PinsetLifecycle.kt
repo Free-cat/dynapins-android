@@ -35,6 +35,24 @@ internal class PinsetLifecycle(
         }
     }
 
+    /**
+     * Verifies a bundled fallback JWS for [domain] without persisting it and without consulting
+     * or advancing the anti-rollback marker.
+     *
+     * A fallback exists to survive a cold start with no network, so it must still be usable when
+     * a newer — possibly now expired — set is stored. It is still fully verified (signature,
+     * `exp`, and domain); an expired, tampered, or wrong-domain token yields `null`. Because it
+     * is never stored, applying it cannot roll the marker back or overwrite fresher pins.
+     */
+    fun verifiedFallback(domain: String, jws: String): Pinset? {
+        val key = normalize(domain)
+        return try {
+            crypto.verify(jws, publicKeys, expectedDomain = key)
+        } catch (_: Exception) {
+            null
+        }
+    }
+
     /** Persists a verified JWS unless its `iat` is older than the last verified marker. */
     fun accept(domain: String, jws: String, receivedIat: Long): Boolean {
         val key = normalize(domain)

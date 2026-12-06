@@ -45,6 +45,44 @@ class PinsetLifecycleTest {
     }
 
     @Test
+    fun fallbackWorksAfterNewerStoredTokenExpires() {
+        val store = InMemoryPinsetStore()
+        val lc = lifecycle(store)
+        val storedIat = now
+        val newer = TestJws.sign(keyPair, "api.example.com", listOf("new"), storedIat, storedIat + 3600)
+        assertTrue(lc.accept("api.example.com", newer, storedIat))
+
+        // Offline cold start after the stored token has expired.
+        now += 7200
+        assertNull(lc.verifiedPinset("api.example.com"))
+
+        val fallback = TestJws.sign(
+            keyPair,
+            "api.example.com",
+            listOf("bundled"),
+            storedIat - 1000,
+            now + 3600,
+        )
+        val pinset = lc.verifiedFallback("api.example.com", fallback)
+        assertNotNull(pinset)
+        assertEquals(listOf("bundled"), pinset!!.pins)
+
+        // The fallback is not persisted and does not lower the anti-rollback marker.
+        assertEquals(storedIat, lc.lastVerifiedIat("api.example.com"))
+        assertEquals(newer, store.load("api.example.com"))
+    }
+
+    @Test
+    fun rejectsExpiredOrWrongDomainFallback() {
+        val lc = lifecycle(InMemoryPinsetStore())
+        val expired = TestJws.sign(keyPair, "api.example.com", listOf("p"), now - 7200, now - 3600)
+        assertNull(lc.verifiedFallback("api.example.com", expired))
+
+        val wrongDomain = TestJws.sign(keyPair, "other.example.com", listOf("p"), now, now + 3600)
+        assertNull(lc.verifiedFallback("api.example.com", wrongDomain))
+    }
+
+    @Test
     fun rejectsTamperedStoredJws() {
         val store = InMemoryPinsetStore()
         store.save("api.example.com", "not.a.jws")

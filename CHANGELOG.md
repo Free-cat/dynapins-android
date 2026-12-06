@@ -7,6 +7,20 @@ uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+### Fixed
+
+- Offline cold start now uses the bundled fallback after a newer stored pin set expires. The
+  fallback is verified and applied to memory without being persisted or lowering the
+  anti-rollback marker.
+- Expired in-memory pins are withheld (fail closed) instead of continuing to authorize requests.
+
+### Changed
+
+- Pins refresh proactively near expiry and after a pinning failure; concurrent refresh requests
+  are coalesced into a single run.
+- Pin fetches share one OkHttp client with 10-second timeouts and reject bodies above 64 KiB.
+- README documents that a failed pinned request surfaces and is not transparently retried.
+
 ## [0.3.0] - 2026-12-06
 
 ### Added
