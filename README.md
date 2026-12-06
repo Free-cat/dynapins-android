@@ -36,7 +36,7 @@ pins: every set must verify against a trust anchor compiled into the app.
 ```kotlin
 // build.gradle.kts
 dependencies {
-    implementation("com.freecats:dynapins:0.3.0")
+    implementation("com.freecats:dynapins:0.3.1")
 }
 ```
 
@@ -197,7 +197,7 @@ Provide the Central Portal credentials via `~/.gradle/gradle.properties` or the
 `ORG_GRADLE_PROJECT_mavenCentralUsername` / `ORG_GRADLE_PROJECT_mavenCentralPassword`
 environment variables. Signing properties use the standard Vanniktech names
 (`signingInMemoryKey`, `signingInMemoryKeyId`, `signingInMemoryKeyPassword`).
-Tagging `v0.3.0` runs `.github/workflows/release.yml`, which publishes the release.
+Tagging `v0.3.1` runs `.github/workflows/release.yml`, which publishes the release.
 
 ## Related projects
 

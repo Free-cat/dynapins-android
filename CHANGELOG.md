@@ -5,7 +5,7 @@ All notable changes to the Dynapins Android SDK are documented here.
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and the project
 uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
-## [Unreleased]
+## [0.3.1] - 2026-12-06
 
 ### Fixed
 
@@ -36,5 +36,6 @@ uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 - Tag-driven Maven Central release workflow.
 - Configured `domains` must be concrete hosts; wildcard claims are still validated.
 
-[Unreleased]: https://github.com/Free-cat/dynapins-android/compare/v0.3.0...HEAD
+[Unreleased]: https://github.com/Free-cat/dynapins-android/compare/v0.3.1...HEAD
+[0.3.1]: https://github.com/Free-cat/dynapins-android/releases/tag/v0.3.1
 [0.3.0]: https://github.com/Free-cat/dynapins-android/releases/tag/v0.3.0
