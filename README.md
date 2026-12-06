@@ -52,7 +52,7 @@ DynamicPinning.initialize(
     Configuration(
         signingPublicKeys = listOf(BuildConfig.PINNING_PUBLIC_KEY), // base64 SPKI, ES256
         serviceUrl = "https://pins.example.com/v1/pins",
-        domains = listOf("api.example.com", "*.cdn.example.com"),
+        domains = listOf("api.example.com", "cdn.example.com"),
     ),
 )
 
@@ -112,13 +112,13 @@ release once the fleet trusts the new one.
 
 ## Offline / fallback pins
 
-Bundle a JSON object in `app/src/main/assets/PinsFallback.json` mapping a domain (or wildcard) to
+Bundle a JSON object in `app/src/main/assets/PinsFallback.json` mapping a configured host to
 a signed compact JWS:
 
 ```json
 {
   "api.example.com": "eyJhbGciOiJFUzI1NiIsImtpZCI6...",
-  "*.cdn.example.com": "eyJhbGciOiJFUzI1NiIsImtpZCI6..."
+  "cdn.example.com": "eyJhbGciOiJFUzI1NiIsImtpZCI6..."
 }
 ```
 
