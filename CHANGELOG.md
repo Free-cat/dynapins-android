@@ -17,7 +17,7 @@ uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 - Per-domain anti-rollback on `iat`.
 - Bundled `PinsFallback.json` support for offline first launches.
 - Observability hook (`PinningEvent`) and DEBUG-only observe-only mode.
-- Consumer ProGuard rules and core-library desugaring for API 23.
+- Consumer ProGuard rules, no core-library desugaring required (Okio handles Base64).
 - JVM unit tests for crypto, lifecycle, policy and SPKI hashing.
 - Tag-driven Maven Central release workflow.
 

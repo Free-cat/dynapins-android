@@ -6,7 +6,7 @@ import com.nimbusds.jwt.SignedJWT
 import java.security.KeyFactory
 import java.security.interfaces.ECPublicKey
 import java.security.spec.X509EncodedKeySpec
-import java.util.Base64
+import okio.ByteString.Companion.decodeBase64
 
 /**
  * Verifies incoming JWS pin sets: ES256 signature, `exp`/`iat`, domain, and `kid`-based key
@@ -74,7 +74,7 @@ internal class CryptoService(
     }
 
     private fun ecPublicKey(spkiBase64: String): ECPublicKey? = try {
-        val der = Base64.getDecoder().decode(spkiBase64)
+        val der = spkiBase64.decodeBase64()?.toByteArray() ?: return null
         KeyFactory.getInstance("EC").generatePublic(X509EncodedKeySpec(der)) as? ECPublicKey
     } catch (_: Exception) {
         null
