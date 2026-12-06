@@ -20,6 +20,7 @@ uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 - Consumer ProGuard rules, no core-library desugaring required (Okio handles Base64).
 - JVM unit tests for crypto, lifecycle, policy and SPKI hashing.
 - Tag-driven Maven Central release workflow.
+- Configured `domains` must be concrete hosts; wildcard claims are still validated.
 
 [Unreleased]: https://github.com/Free-cat/dynapins-android/compare/v0.3.0...HEAD
 [0.3.0]: https://github.com/Free-cat/dynapins-android/releases/tag/v0.3.0
